@@ -14,8 +14,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - run: yes | sdkmanager --licenses > /dev/null; sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - run: |
           F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
           sed -i 's/public static int APP_ID = .*/public static int APP_ID = ${{ secrets.TG_API_ID }};/' "$F"
