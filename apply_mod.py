@@ -335,6 +335,28 @@ def patch_balance():
                     log("   candidate: " + line.strip())
 
 
+def patch_profile_balance():
+    files = [p for p in java_files() if os.path.basename(p) == "ProfileActivity.java"]
+    if not files:
+        log("NOT FOUND: ProfileActivity.java")
+        return
+    pat = re.compile(r"balanceView\.setBalance\(\s*userInfo\.wallet_card\.balance\s*\)\s*;")
+    for p in files:
+        s = read(p)
+        if "ModConfig.balance(userInfo.wallet_card" in s:
+            log("SKIP: плашка баланса уже пропатчена")
+            return
+        m = pat.search(s)
+        if not m:
+            log("NOT FOUND: balanceView.setBalance(userInfo.wallet_card.balance)")
+            continue
+        rep = ("balanceView.setBalance(userId == getUserConfig().getClientUserId() ? "
+               "org.telegram.messenger.ModConfig.balance(userInfo.wallet_card.balance, true) : userInfo.wallet_card.balance);")
+        write(p, s[:m.start()] + rep + s[m.end():])
+        log("OK: плашка «Баланс» в профиле")
+        return
+
+
 def info():
     for rel in ("TMessagesProj_App/build.gradle", "TMessagesProj_AppStandalone/build.gradle"):
         p = os.path.join(ROOT, rel)
@@ -355,6 +377,7 @@ def main():
     patch_username()
     patch_verified()
     patch_balance()
+    patch_profile_balance()
     info()
     log("=== конец ===")
     write(os.path.join(ROOT, "mod_report.txt"), "\n".join(REPORT) + "\n")
