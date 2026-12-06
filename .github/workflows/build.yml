@@ -22,13 +22,17 @@ jobs:
       - name: Diag
         run: |
           J=TMessagesProj/src/main/java
-          echo "=== StarsController: balance ==="
-          grep -n "alance" $J/org/telegram/ui/Stars/StarsController.java | head -90 || true
-          echo "=== ProfileActivity: balance ==="
-          grep -n "alance" $J/org/telegram/ui/ProfileActivity.java | head -50 || true
-          echo "=== где строка про нехватку GRAM ==="
-          grep -rn "Недостаточно GRAM" TMessagesProj/src/main/res | head -3 || true
-          grep -rn "TonNeeded\|NotEnoughTon\|InsufficientTon\|BalanceNeeded" $J | head -15 || true
+          echo "=== StarsController 175-200 и 4605-4625 ==="
+          sed -n '175,200p;4605,4625p' $J/org/telegram/ui/Stars/StarsController.java || true
+          echo "=== AmountUtils ==="
+          F=$(find $J -name AmountUtils.java | head -1); echo $F
+          grep -n "class \|public \|static " "$F" | head -70 || true
+          echo "=== StarsAmount (TL_stars) ==="
+          grep -rn "ofTon\|ofStars\|class StarsAmount\|class TL_starsTonAmount" $J/org/telegram/tgnet | head -10 || true
+          echo "=== юзернейм в профиле ==="
+          grep -n "getPublicUsername\|usernameRow\|\.usernames" $J/org/telegram/ui/ProfileActivity.java | head -25 || true
+          echo "=== нехватка GRAM ==="
+          grep -n -i "gram" TMessagesProj/src/main/res/values/strings.xml | grep -i "enough\|need\|least\|minimum" | head -10 || true
       - if: github.event.inputs.check_only != 'true'
         uses: actions/setup-java@v4
         with:
