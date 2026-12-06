@@ -1,5 +1,10 @@
 name: Build APK
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: "true = только применить правки и показать отчёт (1 минута), без сборки"
+        default: "false"
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -10,25 +15,32 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - uses: actions/setup-java@v4
+      - name: Mod patches
+        run: python3 apply_mod.py
+      - name: Report
+        run: cat mod_report.txt
+      - if: github.event.inputs.check_only != 'true'
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
       - name: SDK
+        if: github.event.inputs.check_only != 'true'
         run: |
           SM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
           yes | $SM --licenses > /dev/null || true
           $SM "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Keys
+        if: github.event.inputs.check_only != 'true'
         run: |
           F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
           sed -i 's/public static int APP_ID = .*/public static int APP_ID = ${{ secrets.TG_API_ID }};/' "$F"
           sed -i 's/public static String APP_HASH = .*/public static String APP_HASH = "${{ secrets.TG_API_HASH }}";/' "$F"
-      - name: Tasks
-        run: ./gradlew --no-daemon :TMessagesProj_App:tasks --all | grep -i "^assemble" || true
       - name: Build
+        if: github.event.inputs.check_only != 'true'
         run: ./gradlew --no-daemon :TMessagesProj_App:assembleAfatRelease
-      - uses: actions/upload-artifact@v4
+      - if: github.event.inputs.check_only != 'true'
+        uses: actions/upload-artifact@v4
         with:
           name: apk
           path: "**/build/outputs/apk/**/*.apk"
