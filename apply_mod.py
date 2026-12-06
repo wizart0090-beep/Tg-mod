@@ -252,29 +252,37 @@ def patch_username():
 
 
 def patch_verified():
-    pat = re.compile(r"((?:this\.)?verified\s*=\s*)\(\s*flags\s*&\s*131072\s*\)\s*!=\s*0\s*;")
+    pats = [
+        (re.compile(r"((?:this\.)?verified\s*=\s*)\(\s*flags\s*&\s*131072\s*\)\s*!=\s*0\s*;"),
+         "((flags & 131072) != 0)"),
+        (re.compile(r"((?:this\.)?verified\s*=\s*)hasFlag\(\s*flags\s*,\s*FLAG_17\s*\)\s*;"),
+         "hasFlag(flags, FLAG_17)"),
+    ]
     done = 0
     seen = []
     for p in java_files(os.path.join("org", "telegram", "tgnet")):
         s = read(p)
-        if "131072" not in s or "ModConfig.verified" in s:
+        if ("131072" not in s and "FLAG_17" not in s) or "ModConfig.verified" in s:
             continue
-        out, last, n = [], 0, 0
-        for m in pat.finditer(s):
-            cls = None
-            for cm in re.finditer(r"\bclass\s+(\w+)\b", s[:m.start()]):
-                cls = cm.group(1)
-            seen.append((os.path.basename(p), cls))
-            if cls != "TL_user":
-                continue
-            out.append(s[last:m.start()])
-            out.append(m.group(1) + "((flags & 131072) != 0) || (self && org.telegram.messenger.ModConfig.verified());")
-            last = m.end()
-            n += 1
-        if n:
+        hits = []
+        for pat, base in pats:
+            for m in pat.finditer(s):
+                cls = None
+                for cm in re.finditer(r"\bclass\s+(\w+)\b", s[:m.start()]):
+                    cls = cm.group(1)
+                seen.append((os.path.basename(p), cls))
+                if cls == "TL_user":
+                    hits.append((m.start(), m.end(), m.group(1) + base + " || (self && org.telegram.messenger.ModConfig.verified());"))
+        if hits:
+            hits.sort()
+            out, last = [], 0
+            for a, b, text in hits:
+                out.append(s[last:a])
+                out.append(text)
+                last = b
             out.append(s[last:])
             write(p, "".join(out))
-            done += n
+            done += len(hits)
     if done:
         log("OK: галочка (TL_user x%d)" % done)
     else:
