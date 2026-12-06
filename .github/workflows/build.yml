@@ -19,16 +19,6 @@ jobs:
         run: python3 apply_mod.py
       - name: Report
         run: cat mod_report.txt
-      - name: Diag
-        run: |
-          J=TMessagesProj/src/main/java
-          echo "=== TL_wallet: card и balance ==="
-          grep -n "class card\|balance" $J/org/telegram/tgnet/tl/TL_wallet.java | head -25 || true
-          echo "=== Money и TonNeeded ==="
-          grep -rn "R.string.Money\b\|R.string.TonNeeded" $J | head -10 || true
-          echo "=== юзернейм в профиле ==="
-          sed -n '13756,13785p' $J/org/telegram/ui/ProfileActivity.java || true
-          echo "=== КОНЕЦ DIAG ==="
       - if: github.event.inputs.check_only != 'true'
         uses: actions/setup-java@v4
         with:
