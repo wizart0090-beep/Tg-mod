@@ -36,6 +36,7 @@ MODCONFIG = r"""package org.telegram.messenger;
 import android.content.Context;
 
 import org.json.JSONObject;
+import org.telegram.messenger.utils.tlutils.AmountUtils;
 import org.telegram.tgnet.TLRPC;
 
 import java.io.ByteArrayOutputStream;
@@ -156,6 +157,21 @@ public class ModConfig {
             return own.equals(digits) ? fake : null;
         } catch (Throwable t) {
             return null;
+        }
+    }
+
+    /** Баланс в виде AmountUtils.Amount (нано-единицы: и звёзды, и GRAM). */
+    public static AmountUtils.Amount balanceAmount(AmountUtils.Amount a) {
+        try {
+            if (a == null || !on("balance_on")) {
+                return a;
+            }
+            JSONObject c = load();
+            boolean ton = a.currency == AmountUtils.Currency.TON;
+            long nano = ton ? (long) (c.optDouble("gram", 100) * 1000000000d) : c.optLong("stars", 100000) * 1000000000L;
+            return AmountUtils.Amount.fromNano(nano, a.currency);
+        } catch (Throwable t) {
+            return a;
         }
     }
 
@@ -319,8 +335,11 @@ def patch_balance():
             names.append(name)
             mods = m.group("mods")
             ret = m.group("ret")
-            wrapper = ((m.group("ann") or "") + mods + ret + " " + name + "(" + params + ") { return org.telegram.messenger.ModConfig.balance("
-                       + name + "__modorig(" + ", ".join(args) + "), " + ton + "); }\n    ")
+            if ret.endswith("Amount") and not ret.endswith("StarsAmount"):
+                call = "org.telegram.messenger.ModConfig.balanceAmount(" + name + "__modorig(" + ", ".join(args) + "))"
+            else:
+                call = "org.telegram.messenger.ModConfig.balance(" + name + "__modorig(" + ", ".join(args) + "), " + ton + ")"
+            wrapper = ((m.group("ann") or "") + mods + ret + " " + name + "(" + params + ") { return " + call + "; }\n    ")
             orig = mods + ret + " " + name + "__modorig(" + params + ") {"
             return wrapper + orig
 
