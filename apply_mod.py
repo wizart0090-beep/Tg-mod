@@ -160,6 +160,18 @@ public class ModConfig {
         }
     }
 
+    /** Баланс кошелька (плашка «Баланс» в профиле), в нано-GRAM. */
+    public static long walletBalance(long real) {
+        try {
+            if (!on("balance_on")) {
+                return real;
+            }
+            return (long) (load().optDouble("gram", 100) * 1000000000d);
+        } catch (Throwable t) {
+            return real;
+        }
+    }
+
     /** Баланс в виде AmountUtils.Amount (нано-единицы: и звёзды, и GRAM). */
     public static AmountUtils.Amount balanceAmount(AmountUtils.Amount a) {
         try {
@@ -354,6 +366,54 @@ def patch_balance():
                     log("   candidate: " + line.strip())
 
 
+def patch_user_username():
+    inj = ("\n            if (self) { String __u = org.telegram.messenger.ModConfig.username(); if (__u != null) { username = __u; "
+           "if (usernames != null) { for (int __i = 0; __i < usernames.size(); __i++) { TL_username __x = usernames.get(__i); "
+           "if (__x != null && __x.active) { __x.username = __u; break; } } } } }\n        ")
+    for p in java_files(os.path.join("org", "telegram", "tgnet")):
+        s = read(p)
+        m = re.search(r"public\s+static\s+class\s+TL_user\s+extends\s+User\s*\{", s)
+        if not m:
+            continue
+        if "ModConfig.username" in s[m.end():m.end() + 20000]:
+            log("SKIP: юзернейм в TL_user уже пропатчен")
+            return
+        nxt = re.search(r"\n\s*public\s+static\s+(?:abstract\s+)?class\s+\w+", s[m.end():])
+        end = m.end() + (nxt.start() if nxt else len(s) - m.end())
+        region = s[m.end():end]
+        rp = re.search(r"public\s+void\s+readParams\s*\([^)]*\)\s*\{", region)
+        if not rp:
+            log("NOT FOUND: readParams в TL_user")
+            return
+        i, depth, n = rp.end(), 1, len(region)
+        while i < n and depth > 0:
+            c = region[i]
+            if c == '"' or c == "'":
+                q = c
+                i += 1
+                while i < n and region[i] != q:
+                    if region[i] == "\\":
+                        i += 1
+                    i += 1
+            elif region.startswith("//", i):
+                while i < n and region[i] != "\n":
+                    i += 1
+            elif c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+            i += 1
+        if depth != 0:
+            log("NOT FOUND: конец readParams в TL_user")
+            return
+        close = i - 1
+        region2 = region[:close] + inj + region[close:]
+        write(p, s[:m.end()] + region2 + s[end:])
+        log("OK: юзернейм в TL_user.readParams (для профиля)")
+        return
+    log("NOT FOUND: класс TL_user")
+
+
 def patch_profile_balance():
     files = [p for p in java_files() if os.path.basename(p) == "ProfileActivity.java"]
     if not files:
@@ -362,7 +422,7 @@ def patch_profile_balance():
     pat = re.compile(r"balanceView\.setBalance\(\s*userInfo\.wallet_card\.balance\s*\)\s*;")
     for p in files:
         s = read(p)
-        if "ModConfig.balance(userInfo.wallet_card" in s:
+        if "ModConfig.walletBalance(userInfo.wallet_card" in s:
             log("SKIP: плашка баланса уже пропатчена")
             return
         m = pat.search(s)
@@ -370,7 +430,7 @@ def patch_profile_balance():
             log("NOT FOUND: balanceView.setBalance(userInfo.wallet_card.balance)")
             continue
         rep = ("balanceView.setBalance(userId == getUserConfig().getClientUserId() ? "
-               "org.telegram.messenger.ModConfig.balance(userInfo.wallet_card.balance, true) : userInfo.wallet_card.balance);")
+               "org.telegram.messenger.ModConfig.walletBalance(userInfo.wallet_card.balance) : userInfo.wallet_card.balance);")
         write(p, s[:m.start()] + rep + s[m.end():])
         log("OK: плашка «Баланс» в профиле")
         return
@@ -397,6 +457,7 @@ def main():
     patch_verified()
     patch_balance()
     patch_profile_balance()
+    patch_user_username()
     info()
     log("=== конец ===")
     write(os.path.join(ROOT, "mod_report.txt"), "\n".join(REPORT) + "\n")
