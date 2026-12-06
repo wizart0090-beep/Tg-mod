@@ -21,8 +21,14 @@ jobs:
         run: cat mod_report.txt
       - name: Diag
         run: |
-          grep -rn "verified" TMessagesProj/src/main/java/org/telegram/tgnet | head -40 || true
-          grep -rn "class TL_user " TMessagesProj/src/main/java/org/telegram/tgnet | head -5 || true
+          J=TMessagesProj/src/main/java
+          echo "=== StarsController: balance ==="
+          grep -n "alance" $J/org/telegram/ui/Stars/StarsController.java | head -90 || true
+          echo "=== ProfileActivity: balance ==="
+          grep -n "alance" $J/org/telegram/ui/ProfileActivity.java | head -50 || true
+          echo "=== где строка про нехватку GRAM ==="
+          grep -rn "Недостаточно GRAM" TMessagesProj/src/main/res | head -3 || true
+          grep -rn "TonNeeded\|NotEnoughTon\|InsufficientTon\|BalanceNeeded" $J | head -15 || true
       - if: github.event.inputs.check_only != 'true'
         uses: actions/setup-java@v4
         with:
