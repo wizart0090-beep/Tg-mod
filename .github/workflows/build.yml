@@ -22,14 +22,13 @@ jobs:
       - name: Diag
         run: |
           J=TMessagesProj/src/main/java
-          echo "=== wallet_card ==="
-          grep -rn "wallet_card" $J | head -30 || true
-          echo "=== файлы Wallet ==="
-          find $J -iname "*Wallet*" | head -10 || true
-          echo "=== строки ресурсов ==="
-          grep -n 'name="TonNeeded\|name="Money"\|name="WalletBalance\|name="ProfileBalance' TMessagesProj/src/main/res/values/strings.xml | head -10 || true
-          echo "=== юзернейм в профиле 13756-13790 ==="
-          sed -n '13756,13790p' $J/org/telegram/ui/ProfileActivity.java || true
+          echo "=== TL_wallet: card и balance ==="
+          grep -n "class card\|balance" $J/org/telegram/tgnet/tl/TL_wallet.java | head -25 || true
+          echo "=== Money и TonNeeded ==="
+          grep -rn "R.string.Money\b\|R.string.TonNeeded" $J | head -10 || true
+          echo "=== юзернейм в профиле ==="
+          sed -n '13756,13785p' $J/org/telegram/ui/ProfileActivity.java || true
+          echo "=== КОНЕЦ DIAG ==="
       - if: github.event.inputs.check_only != 'true'
         uses: actions/setup-java@v4
         with:
