@@ -22,17 +22,14 @@ jobs:
       - name: Diag
         run: |
           J=TMessagesProj/src/main/java
-          echo "=== StarsController 175-200 и 4605-4625 ==="
-          sed -n '175,200p;4605,4625p' $J/org/telegram/ui/Stars/StarsController.java || true
-          echo "=== AmountUtils ==="
-          F=$(find $J -name AmountUtils.java | head -1); echo $F
-          grep -n "class \|public \|static " "$F" | head -70 || true
-          echo "=== StarsAmount (TL_stars) ==="
-          grep -rn "ofTon\|ofStars\|class StarsAmount\|class TL_starsTonAmount" $J/org/telegram/tgnet | head -10 || true
-          echo "=== юзернейм в профиле ==="
-          grep -n "getPublicUsername\|usernameRow\|\.usernames" $J/org/telegram/ui/ProfileActivity.java | head -25 || true
-          echo "=== нехватка GRAM ==="
-          grep -n -i "gram" TMessagesProj/src/main/res/values/strings.xml | grep -i "enough\|need\|least\|minimum" | head -10 || true
+          echo "=== wallet_card ==="
+          grep -rn "wallet_card" $J | head -30 || true
+          echo "=== файлы Wallet ==="
+          find $J -iname "*Wallet*" | head -10 || true
+          echo "=== строки ресурсов ==="
+          grep -n 'name="TonNeeded\|name="Money"\|name="WalletBalance\|name="ProfileBalance' TMessagesProj/src/main/res/values/strings.xml | head -10 || true
+          echo "=== юзернейм в профиле 13756-13790 ==="
+          sed -n '13756,13790p' $J/org/telegram/ui/ProfileActivity.java || true
       - if: github.event.inputs.check_only != 'true'
         uses: actions/setup-java@v4
         with:
